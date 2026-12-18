@@ -2,6 +2,8 @@
 
 **Alpha 0.1 — World map territory strategy prototype**
 
+> Deployment workflow updated: Node setup no longer requires an npm lockfile cache.
+
 WorldWar is a browser-based strategy game prototype. Players create a custom nation, choose a starting land tile, and expand into adjacent unclaimed territory.
 
 ## Current Alpha 0.1 scope
