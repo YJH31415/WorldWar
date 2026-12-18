@@ -26,7 +26,7 @@ function App(){
  const [selected,setSelected]=useState<string|null>(null); const [message,setMessage]=useState("");
  const [zoom,setZoom]=useState(1); const [offset,setOffset]=useState({x:0,y:0});
  const [mapMode,setMapMode]=useState("world"); const [paused,setPaused]=useState(false);
- const svgRef=useRef<SVGSVGElement>(null); const drag=useRef<{x:number;y:number;ox:number;oy:number}|null>(null);
+ const svgRef=useRef<SVGSVGElement>(null); const drag=useRef<{x:number;y:number;ox:number;oy:number}|null>(null); const suppressClick=useRef(false);
  const [tick,setTick]=useState(0);
  useEffect(()=>{fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(r=>r.json()).then(setTopo).catch(()=>setMessage("지도 데이터를 불러오지 못했습니다. 인터넷 연결을 확인하세요."));},[]);
  useEffect(()=>{if(!topo)return; const fc=feature(topo,topo.objects.countries) as FeatureCollection<Geometry>;
@@ -45,12 +45,12 @@ function App(){
  const neighbors=(c:Cell)=>{const dirs=c.r%2===0?[[-1,0],[1,0],[-1,-1],[0,-1],[-1,1],[0,1]]:[[-1,0],[1,0],[0,-1],[1,-1],[0,1],[1,1]];return dirs.map(([dq,dr])=>cellById.get(`${c.q+dq}:${c.r+dr}`)).filter(Boolean) as Cell[]};
  const player=nations.find(n=>!n.isAI);
  const found=(cell:Cell)=>{if(!nationName.trim())return; if(owner.has(cell.id)){setMessage(t.owned);return;}const id="player";setNations(prev=>[...prev,{id,name:nationName.trim(),color:nationColor,cells:new Set([cell.id]),money:500,population:1000}]);setSelected(cell.id);setModal(false);setMessage("");};
- const clickCell=(c:Cell)=>{if(drag.current)return;const currentOwner=owner.get(c.id);if(!player){found(c);return;}if(currentOwner){setSelected(c.id);return;}const adjacent=neighbors(c).some(n=>owner.get(n.id)?.id===player.id);if(!adjacent){setMessage(t.notAdjacent);return;}if(player.money<100){setMessage("자금이 부족합니다.");return;}setNations(prev=>prev.map(n=>n.id===player.id?{...n,cells:new Set([...n.cells,c.id]),money:n.money-100}:n));setSelected(c.id);setMessage("");};
+ const clickCell=(c:Cell)=>{if(suppressClick.current){suppressClick.current=false;return;}const currentOwner=owner.get(c.id);if(!player){found(c);return;}if(currentOwner){setSelected(c.id);return;}const adjacent=neighbors(c).some(n=>owner.get(n.id)?.id===player.id);if(!adjacent){setMessage(t.notAdjacent);return;}if(player.money<100){setMessage("자금이 부족합니다.");return;}setNations(prev=>prev.map(n=>n.id===player.id?{...n,cells:new Set([...n.cells,c.id]),money:n.money-100}:n));setSelected(c.id);setMessage("");};
  const addAI=()=>{if(!cells.length)return;const free=cells.filter(c=>!owner.has(c.id));if(!free.length)return;const c=free[Math.floor(free.length*.38)];setNations(prev=>[...prev,{id:"ai-"+Date.now(),name:"Frontier AI",color:COLORS[(prev.length+1)%COLORS.length],cells:new Set([c.id]),money:400,population:800,isAI:true}]);};
  const path=useMemo(()=>topo?geoPath(geoEquirectangular().fitExtent([[8,8],[W-8,H-8]],feature(topo,topo.objects.countries) as GeoPermissibleObjects)):null,[topo]);
  const onPointerDown=(e:React.PointerEvent)=>{drag.current={x:e.clientX,y:e.clientY,ox:offset.x,oy:offset.y};(e.currentTarget as Element).setPointerCapture(e.pointerId)};
  const onPointerMove=(e:React.PointerEvent)=>{if(drag.current){setOffset({x:drag.current.ox+(e.clientX-drag.current.x),y:drag.current.oy+(e.clientY-drag.current.y)})}};
- const onPointerUp=(e:React.PointerEvent)=>{if(drag.current){const moved=Math.hypot(e.clientX-drag.current.x,e.clientY-drag.current.y);drag.current=null;if(moved>3)e.stopPropagation()}};
+ const onPointerUp=(e:React.PointerEvent)=>{if(drag.current){const moved=Math.hypot(e.clientX-drag.current.x,e.clientY-drag.current.y);drag.current=null;if(moved>3){suppressClick.current=true;e.stopPropagation()}}};
  const reset=()=>{setNations([]);setSelected(null);setMessage("");setOffset({x:0,y:0});setZoom(1)};
  return <main className="app">
   <header className="topbar"><div className="brand"><span className="brand-mark">W</span><div><strong>WORLDWAR</strong><small>ALPHA 0.1 · WORLD STRATEGY</small></div></div><div className="top-actions"><span className="live"><i/> {t.turn}</span><select aria-label="Language" value={lang} onChange={e=>setLang(e.target.value as Locale)}>{(["ko","en","es","fr","zh"] as Locale[]).map(l=><option value={l} key={l}>{({ko:"한국어",en:"English",es:"Español",fr:"Français",zh:"中文"} as any)[l]}</option>)}</select><button className="ghost" onClick={reset}>{t.reset}</button></div></header>
